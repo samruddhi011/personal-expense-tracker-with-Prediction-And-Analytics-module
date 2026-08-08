@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Category {
+  FOOD
+  TRANSPORT
+  RENT
+  ENTERTAINMENT
+  UTILITIES
+  HEALTH
+  SHOPPING
+  OTHER
+}
+
+enum ExpenseSource {
+  MANUAL
+  VOICE
+}
+
+enum CategoryAssignmentSource {
+  USER
+  AI
+  DEFAULT
+}
+
+enum VoiceSessionStatus {
+  RECORDED
+  PARSED
+  AWAITING_CONFIRMATION
+  CONFIRMED
+  FAILED
+  CANCELLED
+}
+
+enum ReportType {
+  MONTHLY
+  CUSTOM_RANGE
+}
+
+enum ReportFormat {
+  CSV
+  PDF
+}
+
+enum ReportStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+model User {
+  id                      String    @id @default(uuid())
+  email                   String    @unique
+  passwordHash            String
+  name                    String
+  emailVerified           Boolean   @default(false)
+  emailVerificationCode   String?
+  emailVerificationExpiry DateTime?
+  resetToken              String?
+  resetTokenExpiry        DateTime?
+  monthlyLimit            Int?      // stored in smallest currency unit (e.g., cents)
+  avgMonthlyExpense       Int?      // stored in smallest currency unit (e.g., cents); optional profile field for analytics / K-Means
+  expenses                Expense[]
+  voiceSessions           VoiceSession[]
+  reports                 Report[]
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+}
+
+model Report {
+  id           String       @id @default(uuid())
+  userId       String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         ReportType
+  format       ReportFormat
+  status       ReportStatus @default(PENDING)
+  periodStart  DateTime
+  periodEnd    DateTime
+  fileName     String?
+  title        String?
+  metadata     Json?
+  errorMessage String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model Expense {
+  id                  String                   @id @default(uuid())
+  user                User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId              String
+  amountCents         Int                      // store in cents to avoid float issues
+  description         String
+  category            Category
+  date                DateTime                 @default(now())
+  source              ExpenseSource            @default(MANUAL)
+  voiceSessionId      String?                  @unique
+  aiSuggestedCategory Category?
+  aiConfidence        Float?
+  categorySource      CategoryAssignmentSource @default(USER)
+  voiceSession        VoiceSession?            @relation(fields: [voiceSessionId], references: [id], onDelete: SetNull)
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  @@index([userId, date])
+}
+
+model VoiceSession {
+  id               String             @id @default(uuid())
+  userId           String
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status           VoiceSessionStatus @default(RECORDED)
+  transcriptText   String?
+  sttProvider      String?
+  draftAmountCents Int?
+  draftDescription String?
+  draftCategory    Category?
+  draftDate        DateTime?
+  aiConfidence     Float?
+  errorMessage     String?
+  expenseId        String?            @unique
+  expense          Expense?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+
+

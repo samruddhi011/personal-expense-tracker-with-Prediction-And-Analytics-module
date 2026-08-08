@@ -1,0 +1,11 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* App base styles */
+body {
+  @apply text-gray-900;
+}
+
+
+
